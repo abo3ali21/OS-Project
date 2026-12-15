@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multithreading Benchmark — C vs Java</title>
+<meta name="description" content="Operating Systems Chapter 4 multithreading benchmark comparing C and Java prime counting with 1, 2, and 4 threads, speedup, parallel efficiency, correctness verification, and Amdahl's Law analysis.">
+<meta property="og:title" content="Multithreading Benchmark — C vs Java">
+<meta property="og:description" content="Operating Systems Chapter 4 multithreading benchmark comparing C and Java prime counting with 1, 2, and 4 threads, speedup, parallel efficiency, correctness verification, and Amdahl's Law analysis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<script src="/vendor/chart.umd.min.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-block">
+      <h1 class="brand-title">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </span>
+        Multithreading Benchmark — <span class="brand-accent">C vs Java</span>
+      </h1>
+      <p class="brand-subtitle">Operating Systems · Chapter 4 · Prime counting across 1 / 2 / 4 threads with speedup, efficiency &amp; Amdahl's Law analysis</p>
+    </div>
+
+    <div class="controls-col">
+      <div class="control-bar" role="region" aria-label="Benchmark Controls">
+        <div class="field">
+          <label for="nIn">Limit N</label>
+          <input id="nIn" type="number" value="1000000" min="1" max="10000000" step="1">
+        </div>
+        <div class="field">
+          <label for="repIn">Repeats</label>
+          <input id="repIn" type="number" value="3" min="1" max="10" step="1">
+        </div>
+        <button id="runBtn" class="btn btn-primary" type="button">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          Run All (6 programs)
+        </button>
+        <button id="csvBtn" class="btn btn-secondary" type="button" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export CSV
+        </button>
+      </div>
+      <div id="status" class="status-line" role="status" aria-live="polite">Ready · Press Run All to benchmark 6 programs</div>
+    </div>
+  </div>
+
+  <div class="tabbar-wrap">
+    <nav class="tabbar" role="tablist" aria-label="Benchmark Views">
+      <button class="tab-btn" role="tab" id="tab-dashboard" aria-selected="true" aria-controls="panel-dashboard" data-tab="dashboard" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        Dashboard
+      </button>
+      <button class="tab-btn" role="tab" id="tab-logs" aria-selected="false" aria-controls="panel-logs" data-tab="logs" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        Execution Logs
+      </button>
+      <button class="tab-btn" role="tab" id="tab-code" aria-selected="false" aria-controls="panel-code" data-tab="code" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        Code Viewer
+      </button>
+      <button class="tab-btn" role="tab" id="tab-amdahl" aria-selected="false" aria-controls="panel-amdahl" data-tab="amdahl" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16c2-5 6-9 13-11"/></svg>
+        Amdahl's Law
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div id="errorBox" class="error-banner" role="alert"></div>
+
+  <!-- ================= TAB 1: DASHBOARD ================= -->
+  <section id="panel-dashboard" class="tab-panel active" role="tabpanel" aria-labelledby="tab-dashboard">
+    <div class="kpi-grid" id="kpis">
+      <div class="kpi-card accent-emerald">
+        <div class="kpi-head">
+          <span class="kpi-label">Correctness</span>
+          <span class="kpi-pill pill-slate">Awaiting run</span>
+        </div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-sub">Run all 6 programs to verify prime counts</div>
+      </div>
+      <div class="kpi-card accent-blue">
+        <div class="kpi-head">
+          <span class="kpi-label">Best Speedup — C</span>
+          <span class="kpi-pill pill-blue">4 threads</span>
+        </div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-sub">Measured vs C sequential baseline</div>
+      </div>
+      <div class="kpi-card accent-amber">
+        <div class="kpi-head">
+          <span class="kpi-label">Best Speedup — Java</span>
+          <span class="kpi-pill pill-amber">4 threads</span>
+        </div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-sub">Measured vs Java sequential baseline</div>
+      </div>
+      <div class="kpi-card accent-slate">
+        <div class="kpi-head">
+          <span class="kpi-label">C vs Java (Sequential)</span>
+          <span class="kpi-pill pill-slate">1-thread baseline</span>
+        </div>
+        <div class="kpi-value">—</div>
+        <div class="kpi-sub">Single-thread runtime comparison</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h2>Execution Time</h2>
+            <span class="card-sub">Average seconds · lower is better</span>
+          </div>
+          <div class="chart-legend" aria-label="Language legend">
+            <span class="legend-item"><span class="legend-swatch c"></span>C</span>
+            <span class="legend-item"><span class="legend-swatch j"></span>Java</span>
+          </div>
+        </div>
+        <div class="chartbox" data-testid="chart-time">
+          <canvas id="chTime"></canvas>
+          <div class="chart-empty-overlay" id="emptyTime">Run benchmark to plot execution times</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h2>Speedup vs Threads</h2>
+            <span class="card-sub">Dashed = ideal linear scaling</span>
+          </div>
+        </div>
+        <div class="chartbox" data-testid="chart-speed">
+          <canvas id="chSpeed"></canvas>
+          <div class="chart-empty-overlay" id="emptySpeed">Run benchmark to plot thread speedup</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h2>Parallel Efficiency</h2>
+            <span class="card-sub">% of ideal linear speedup</span>
+          </div>
+          <div class="chart-legend" aria-label="Language legend">
+            <span class="legend-item"><span class="legend-swatch c"></span>C</span>
+            <span class="legend-item"><span class="legend-swatch j"></span>Java</span>
+          </div>
+        </div>
+        <div class="chartbox" data-testid="chart-eff">
+          <canvas id="chEff"></canvas>
+          <div class="chart-empty-overlay" id="emptyEff">Run benchmark to plot parallel efficiency</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h2>Results</h2>
+            <span class="card-sub">Click any row to inspect step-by-step output</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="results-table" id="tbl">
+            <thead>
+              <tr>
+                <th>Program</th>
+                <th class="num">Threads</th>
+                <th class="num">Time (s)</th>
+                <th class="num">Speedup</th>
+                <th class="num">Eff. %</th>
+                <th class="num">Primes</th>
+                <th>Match</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="tblEmpty">No benchmark results yet — press <strong>Run All (6 programs)</strong> above.</div>
+      </div>
+    </div>
+
+    <div class="card insights-section">
+      <div class="card-head">
+        <div class="card-title-group">
+          <h2>What the differences mean</h2>
+          <span class="card-sub">Derived directly from your live measurements</span>
+        </div>
+        <button type="button" class="link-btn" id="jumpAmdahlBtn">Open Amdahl's Law breakdown →</button>
+      </div>
+      <div id="expEmpty" class="empty-state">Run the benchmark to generate performance insights.</div>
+      <div class="insights-grid" id="exp" style="display:none"></div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 2: EXECUTION LOGS ================= -->
+  <section id="panel-logs" class="tab-panel" role="tabpanel" aria-labelledby="tab-logs">
+    <div class="logs-toolbar">
+      <div class="filter-group" id="logFilters" role="group" aria-label="Filter execution logs by program">
+        <button type="button" class="filter-btn active" data-filter="all">All (6)</button>
+        <button type="button" class="filter-btn" data-filter="c_seq">C Sequential</button>
+        <button type="button" class="filter-btn" data-filter="c_t2">C 2 Threads</button>
+        <button type="button" class="filter-btn" data-filter="c_t4">C 4 Threads</button>
+        <button type="button" class="filter-btn" data-filter="j_seq">Java Sequential</button>
+        <button type="button" class="filter-btn" data-filter="j_t2">Java 2 Threads</button>
+        <button type="button" class="filter-btn" data-filter="j_t4">Java 4 Threads</button>
+      </div>
+      <span class="card-sub mono" id="logsSummary">No run recorded yet</span>
+    </div>
+    <div id="logsContainer" class="logs-list">
+      <div class="card empty-state">Run the benchmark to capture step-by-step console output for all 6 programs.</div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 3: CODE VIEWER ================= -->
+  <section id="panel-code" class="tab-panel" role="tabpanel" aria-labelledby="tab-code">
+    <div class="code-layout">
+      <aside class="code-sidebar" aria-label="Source Files">
+        <div class="code-group-label">C Programs (POSIX pthreads)</div>
+        <div id="cFileList"></div>
+        <div class="code-group-label">Java Programs (java.lang.Thread)</div>
+        <div id="jFileList"></div>
+      </aside>
+
+      <div class="code-viewer-card">
+        <div class="code-viewer-head">
+          <div class="code-file-meta">
+            <div class="code-filename" id="codeFilename">Loading source files…</div>
+            <div class="code-notes" id="codeNotes"></div>
+          </div>
+          <button type="button" class="btn btn-ghost-sm" id="copyCodeBtn">Copy code</button>
+        </div>
+        <div class="code-scroll">
+          <table class="code-table" id="codeTable"><tbody></tbody></table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TAB 4: AMDAHL'S LAW ================= -->
+  <section id="panel-amdahl" class="tab-panel" role="tabpanel" aria-labelledby="tab-amdahl">
+    <div class="amdahl-top-grid">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h2>Amdahl's Law Model</h2>
+            <span class="card-sub">Serial bottleneck upper bound</span>
+          </div>
+        </div>
+        <p class="card-sub" style="line-height:1.65;color:var(--text-secondary)">
+          Even with unlimited CPU cores, any non-parallelizable work (thread setup, joining, cache contention, and load imbalance at the upper prime range) caps maximum achievable speedup at <span class="mono">1 / α</span>.
+        </p>
+        <div class="formula-box">
+          <div class="formula-eq">S(n) = n / (1 + α · (n − 1))</div>
+          <div class="formula-sub mono">S<sub>max</sub> = lim<sub>n→∞</sub> S(n) = 1 / α</div>
+        </div>
+        <div class="symbol-list">
+          <div class="symbol-item"><strong>α</strong>Serial fraction solved from measured speedups</div>
+          <div class="symbol-item"><strong>p = 1 − α</strong>Parallelizable fraction of execution time</div>
+          <div class="symbol-item"><strong>n</strong>Number of concurrent worker threads</div>
+          <div class="symbol-item"><strong>E(n)</strong>Parallel efficiency = S(n) / n × 100%</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h2>Interactive Thread Scaling Explorer</h2>
+            <span class="card-sub">Project measured α up to 64 threads</span>
+          </div>
+          <span class="slider-readout" id="sliderReadout">8 threads</span>
+        </div>
+        <div class="slider-panel">
+          <input type="range" id="threadSlider" class="thread-slider" min="1" max="64" value="8" aria-label="Projected thread count">
+          <div class="preset-row" id="threadPresets">
+            <button type="button" class="preset-btn" data-threads="2">2T</button>
+            <button type="button" class="preset-btn" data-threads="4">4T</button>
+            <button type="button" class="preset-btn active" data-threads="8">8T</button>
+            <button type="button" class="preset-btn" data-threads="16">16T</button>
+            <button type="button" class="preset-btn" data-threads="32">32T</button>
+            <button type="button" class="preset-btn" data-threads="64">64T</button>
+          </div>
+          <div class="projection-strip">
+            <div class="proj-box c">
+              <div class="proj-lbl">Projected C Speedup</div>
+              <div class="proj-val" id="projC">—</div>
+            </div>
+            <div class="proj-box j">
+              <div class="proj-lbl">Projected Java Speedup</div>
+              <div class="proj-val" id="projJ">—</div>
+            </div>
+            <div class="proj-box">
+              <div class="proj-lbl">Ideal Linear</div>
+              <div class="proj-val" id="projIdeal">8.00×</div>
+            </div>
+          </div>
+          <div class="chartbox" style="height:220px" data-testid="chart-amdahl">
+            <canvas id="chAmdahl"></canvas>
+            <div class="chart-empty-overlay" id="emptyAmdahl">Run benchmark to plot Amdahl projection curves</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="amdahl-metrics-grid" id="amdahlDetails">
+      <div class="card empty-state" style="grid-column:1/-1">Run the benchmark to compute serial fractions (α), theoretical bounds, and measured vs theoretical speedups for C and Java.</div>
+    </div>
+  </section>
+</main>
+
+<!-- Slide-over Output Drawer -->
+<div id="drawerBackdrop" class="drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+  <div class="drawer">
+    <div class="drawer-head">
+      <div class="drawer-title-wrap">
+        <span id="drawerBadge" class="lang-badge c">C</span>
+        <h3 id="drawerTitle">Program Output</h3>
+      </div>
+      <div class="drawer-actions">
+        <button type="button" class="btn btn-ghost-sm" id="copyDrawerBtn">Copy output</button>
+        <button type="button" class="btn btn-ghost-sm" id="closeDrawerBtn" aria-label="Close output drawer">✕ Close</button>
+      </div>
+    </div>
+    <div class="drawer-stats" id="drawerStats"></div>
+    <div class="drawer-body">
+      <pre id="drawerBody"></pre>
+    </div>
+  </div>
+</div>
+
+<footer>OS Project — Dr. Aghabi Abosaif · Chapter 4 Threads &amp; Concurrency</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

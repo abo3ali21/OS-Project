@@ -1,0 +1,5 @@
+{
+  "name": "Multithreading Benchmark — C vs Java",
+  "description": "Operating Systems Chapter 4 multithreading benchmark comparing C and Java prime counting with 1, 2, and 4 threads, speedup, parallel efficiency, correctness verification, and Amdahl's Law analysis.",
+  "requestFramePermissions": []
+}
